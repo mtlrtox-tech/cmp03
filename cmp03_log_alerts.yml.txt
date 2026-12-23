@@ -1,0 +1,73 @@
+groups:
+  - name: cmp03_hdfs_log_alerts
+    interval: 15s
+    rules:
+      - alert: CMP03DataXceiverTruncatedWarnElevated
+        expr: sum(hdfs_dataxceiver_exceptions_total{truncated="true"}) >= 50
+        for: 1m
+        labels:
+          severity: warning
+          component: "dfs.DataNode$DataXceiver"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "Elevated truncated DataXceiver WARN exceptions in HDFS_2k.log"
+          description: "Observed {{ $value }} truncated DataXceiver WARN exceptions in HDFS_2k.log (no stack trace tail). Verify whether fatal crash evidence exists."
+
+      - alert: CMP03DataXceiverExceptionSpike
+        expr: increase(hdfs_dataxceiver_exceptions_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+          component: "dfs.DataNode$DataXceiver"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "Spike in DataXceiver exceptions over 5m"
+          description: "DataXceiver exceptions in HDFS_2k.log increased by {{ $value }} over the last 5 minutes."
+
+      - alert: CMP03WarnLogRatioHigh
+        expr: |
+          (
+            sum(hdfs_log_lines_total{level="WARN"})
+            / clamp_min(sum(hdfs_log_lines_total), 1)
+          ) > 0.03
+        for: 2m
+        labels:
+          severity: warning
+          component: "hdfs-logs"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "HDFS WARN log ratio exceeded 3% in HDFS_2k.log"
+          description: "WARN log lines account for {{ $value | humanizePercentage }} of total parsed lines in HDFS_2k.log."
+
+      - alert: CMP03FatalEventDetected
+        expr: sum(hdfs_fatal_events_total) > 0
+        for: 0m
+        labels:
+          severity: critical
+          component: "hdfs-logs"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "FATAL event detected in HDFS_2k.log"
+          description: "Detected {{ $value }} FATAL log event(s). Escalate immediately; unlike truncated DataXceiver WARNs, FATAL events indicate a potential crash."
+
+      - alert: CMP03LogExporterParseErrors
+        expr: increase(hdfs_log_parse_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: "hdfs-log-exporter"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "Malformed lines detected while parsing HDFS_2k.log"
+          description: "{{ $value }} non-empty line(s) failed regex parsing in HDFS_2k.log over the last 5 minutes."
+
+      - alert: CMP03LogSourceStale
+        expr: (time() - hdfs_log_last_parse_timestamp_seconds) > 300
+        for: 2m
+        labels:
+          severity: warning
+          component: "hdfs-log-exporter"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "HDFS_2k.log exporter parse timestamp is stale"
+          description: "No successful parse of HDFS_2k.log in over 5 minutes."

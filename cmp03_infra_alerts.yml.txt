@@ -1,0 +1,71 @@
+groups:
+  - name: cmp03_hdfs_infra_alerts
+    interval: 30s
+    rules:
+      - alert: CMP03MonitoringTargetDown
+        expr: up{job=~"hdfs-log-exporter|prometheus|alertmanager|loki|node-exporter|cadvisor"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: "monitoring-stack"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "Monitoring target {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} (job={{ $labels.job }}) for more than 1 minute."
+
+      - alert: CMP03NameNodeUnavailable
+        expr: up{job="hdfs-namenode"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: "namenode"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "HDFS NameNode unreachable"
+          description: "Live HDFS NameNode target {{ $labels.instance }} has been down for >1m (active when live JMX scrape is enabled)."
+
+      - alert: CMP03DataNodeUnavailable
+        expr: up{job="hdfs-datanode"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: "datanode"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "HDFS DataNode unreachable"
+          description: "Live HDFS DataNode target {{ $labels.instance }} has been down for >2m (active when live JMX scrape is enabled)."
+
+      - alert: CMP03UnderReplicatedBlocks
+        expr: hdfs_namenode_under_replicated_blocks > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: "namenode"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "HDFS under-replicated blocks detected"
+          description: "{{ $value }} block(s) are under-replicated on {{ $labels.instance }} (live JMX metric)."
+
+      - alert: CMP03HostHighMemoryUsage
+        expr: |
+          (1 - (node_memory_MemAvailable_bytes / clamp_min(node_memory_MemTotal_bytes, 1))) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: "host"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "High host memory usage on {{ $labels.instance }}"
+          description: "Memory utilization exceeded 85% (current: {{ $value | humanizePercentage }})."
+
+      - alert: CMP03HostDiskSpaceLow
+        expr: |
+          (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / clamp_min(node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}, 1)) < 0.15
+        for: 5m
+        labels:
+          severity: warning
+          component: "host"
+          repo: "mtlrtox-tech/cmp03"
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Available disk space is below 15% (current: {{ $value | humanizePercentage }})."
